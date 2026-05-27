@@ -1,0 +1,632 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>等量代换探究实验室</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            touch-action: none; 
+            user-select: none;
+            margin: 0;
+            padding: 0;
+        }
+        body {
+            /* 2. 全局淡橙色背景再淡一点点，极致柔和 */
+            background: linear-gradient(135deg, #FFF8F0 0%, #FFE8C8 100%);
+            font-family: '楷体', KaiTi, serif;
+            font-weight: bold;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            height: 100vh;
+            width: 100vw;
+            position: relative;
+        }
+        
+        h1.main-title {
+            position: absolute;
+            top: 30px;
+            left: 40px;
+            font-size: 46px;
+            color: #E65100; /* 适配淡橙色背景的深橙色文字 */
+            margin: 0;
+            text-shadow: 1px 2px 4px rgba(255,255,255,0.9);
+            z-index: 10;
+        }
+
+        /* 玻璃拟态面板：向左、向下移动，适配暖色调，保持不变 */
+        .control-panel {
+            position: absolute;
+            right: 15%; 
+            top: 50%; 
+            transform: translateY(-50%); 
+            background: rgba(255, 250, 240, 0.65); 
+            backdrop-filter: blur(12px); 
+            border: 1px solid rgba(255, 204, 128, 0.8); 
+            border-radius: 20px;
+            padding: 25px 35px;
+            box-shadow: 0 10px 30px rgba(230, 81, 0, 0.08); 
+            pointer-events: auto;
+            text-align: right;
+            z-index: 10;
+            width: auto; 
+            white-space: nowrap; 
+        }
+
+        .condition-row {
+            font-size: 32px;
+            color: #D84315; /* 适配淡橙色的深橘红色 */
+            margin-bottom: 20px;
+            display: flex;
+            align-items: center;
+            justify-content: flex-end;
+            gap: 12px;
+            white-space: nowrap; 
+        }
+
+        /* 输入框适配不变 */
+        input[type="number"] {
+            font-family: '楷体', KaiTi, serif;
+            font-weight: bold;
+            font-size: 32px;
+            width: 80px;
+            text-align: center;
+            background: #FFF9C4; 
+            border: 2px solid #FBC02D; 
+            border-radius: 10px;
+            color: #D84315;
+            padding: 5px;
+            outline: none;
+            transition: all 0.3s ease;
+        }
+        input[type="number"]:focus {
+            border-color: #F57C00;
+            box-shadow: 0 0 10px rgba(245, 124, 0, 0.3);
+        }
+
+        /* 清空按钮适配不变 */
+        button.clear-btn {
+            font-family: '楷体', KaiTi, serif;
+            font-weight: bold;
+            font-size: 26px;
+            padding: 12px 35px;
+            border: none;
+            border-radius: 12px;
+            background: #FF9800; 
+            color: #ffffff;
+            cursor: pointer;
+            box-shadow: 0 4px 10px rgba(230, 81, 0, 0.2);
+            transition: all 0.2s;
+            white-space: nowrap;
+            margin-top: 5px;
+        }
+        button.clear-btn:active {
+            transform: scale(0.96);
+            background: #F57C00;
+        }
+
+        #canvas-container {
+            flex-grow: 1;
+            width: 100%;
+            height: 100%;
+            z-index: 1; 
+        }
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+        }
+    </style>
+</head>
+<body>
+
+    <h1 class="main-title">等量代换探究实验室</h1>
+    
+    <div class="control-panel">
+        <div class="condition-row">
+            已知：1个 🍉 = 
+            <input type="number" id="ratio-wm-pa" value="3" min="1" max="99">
+            个 🍍
+        </div>
+        <div class="condition-row">
+            已知：1个 🍍 = 
+            <input type="number" id="ratio-pa-pe" value="3" min="1" max="99">
+            个 🍑
+        </div>
+        <div class="condition-row" style="margin-bottom: 0;">
+            <button class="clear-btn" id="btn-clear">清空天平</button>
+        </div>
+    </div>
+
+    <div id="canvas-container">
+        <canvas id="gameCanvas"></canvas>
+    </div>
+
+<script>
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+
+let width, height;
+function resize() {
+    width = canvas.parentElement.clientWidth;
+    height = canvas.parentElement.clientHeight;
+    canvas.width = width;
+    canvas.height = height;
+}
+window.addEventListener('resize', resize);
+resize();
+
+const FRUITS = {
+    watermelon: { emoji: '🍉', weight: 9, baseSize: 85, trayScale: 1.1 },
+    pineapple:  { emoji: '🍍', weight: 3, baseSize: 65, trayScale: 1.1 },
+    peach:      { emoji: '🍑', weight: 1, baseSize: 45, trayScale: 1.1 }
+};
+
+function recalculateWeights() {
+    let paPeRatio = parseInt(document.getElementById('ratio-pa-pe').value) || 1;
+    let wmPaRatio = parseInt(document.getElementById('ratio-wm-pa').value) || 1;
+    FRUITS.peach.weight = 1;
+    FRUITS.pineapple.weight = FRUITS.peach.weight * paPeRatio;
+    FRUITS.watermelon.weight = FRUITS.pineapple.weight * wmPaRatio;
+    updateBalance();
+}
+
+document.getElementById('ratio-wm-pa').addEventListener('input', recalculateWeights);
+document.getElementById('ratio-pa-pe').addEventListener('input', recalculateWeights);
+
+let leftTray = [];
+let rightTray = [];
+let draggingItem = null;
+let tiltAngle = 0; 
+let currentAngle = 0; 
+let balCenterX, balCenterY;
+let inventory = [];
+
+function updateInventoryPositions() {
+    const startX = width / 2 - 250;
+    const spacing = 250;
+    const invY = height - 90; 
+    inventory = [
+        { type: 'watermelon', x: startX, y: invY },
+        { type: 'pineapple', x: startX + spacing, y: invY },
+        { type: 'peach', x: startX + spacing * 2, y: invY }
+    ];
+}
+
+document.getElementById('btn-clear').addEventListener('click', () => {
+    leftTray = [];
+    rightTray = [];
+    updateBalance();
+});
+
+let balanceTriggered = false; // 防止重复触发粒子喷射
+
+function updateBalance() {
+    let wLeft = leftTray.reduce((sum, item) => sum + FRUITS[item.type].weight, 0);
+    let wRight = rightTray.reduce((sum, item) => sum + FRUITS[item.type].weight, 0);
+    
+    let diff = wRight - wLeft;
+    tiltAngle = Math.max(-0.25, Math.min(0.25, diff * 0.04));
+
+    // 取消了提示文字更新，仅保留平衡时的礼花特效
+    if (wLeft === wRight && wLeft > 0) {
+        if (!balanceTriggered) { // 核心修改：平衡时刻触发喷泉
+            createCornerConfetti(); 
+            balanceTriggered = true;
+        }
+    } else {
+        balanceTriggered = false; // 不平衡时重置触发状态
+    }
+}
+
+function arrangeTray(tray) {
+    const cols = 3;
+    tray.forEach((item, index) => {
+        const row = Math.floor(index / cols);
+        const col = index % cols;
+        item.offsetX = (col - 1) * 50; 
+        item.offsetY = -25 - (row * 45); 
+    });
+}
+
+function getTouchPos(e) {
+    let rect = canvas.getBoundingClientRect();
+    let clientX, clientY;
+    if(e.touches && e.touches.length > 0) {
+        clientX = e.touches[0].clientX;
+        clientY = e.touches[0].clientY;
+    } else if (e.changedTouches && e.changedTouches.length > 0) {
+        clientX = e.changedTouches[0].clientX;
+        clientY = e.changedTouches[0].clientY;
+    } else {
+        clientX = e.clientX;
+        clientY = e.clientY;
+    }
+    return { x: clientX - rect.left, y: clientY - rect.top };
+}
+
+function handleStart(e) {
+    const pos = getTouchPos(e);
+    updateInventoryPositions();
+    
+    for (let inv of inventory) {
+        if (Math.hypot(pos.x - inv.x, pos.y - inv.y) < 70) {
+            draggingItem = { type: inv.type, x: pos.x, y: pos.y };
+            return;
+        }
+    }
+
+    let beamLength = 520; 
+    const trays = [{t: leftTray, side: -1}, {t: rightTray, side: 1}];
+    for(let tObj of trays) {
+        let pinX = balCenterX + tObj.side * (beamLength/2) * Math.cos(currentAngle);
+        let pinY = balCenterY + tObj.side * (beamLength/2) * Math.sin(currentAngle);
+        let plateY = pinY - 90;
+        
+        for (let i = tObj.t.length - 1; i >= 0; i--) {
+            let item = tObj.t[i];
+            let itemX = pinX + item.offsetX;
+            let itemY = plateY + item.offsetY;
+            if (Math.hypot(pos.x - itemX, pos.y - itemY) < 60) {
+                draggingItem = { type: item.type, x: pos.x, y: pos.y };
+                tObj.t.splice(i, 1); 
+                arrangeTray(tObj.t);
+                updateBalance();
+                return;
+            }
+        }
+    }
+}
+
+function handleMove(e) {
+    if (!draggingItem) return;
+    const pos = getTouchPos(e);
+    draggingItem.x = pos.x;
+    draggingItem.y = pos.y;
+}
+
+function handleEnd(e) {
+    if (!draggingItem) return;
+    const pos = getTouchPos(e);
+    let invYThreshold = height - 170; 
+    
+    if (pos.y < invYThreshold) {
+        if (pos.x < balCenterX) {
+            if(leftTray.length < 18) {
+                leftTray.push({ type: draggingItem.type, offsetX: 0, offsetY: 0 });
+                arrangeTray(leftTray);
+            }
+        } else {
+            if(rightTray.length < 18) {
+                rightTray.push({ type: draggingItem.type, offsetX: 0, offsetY: 0 });
+                arrangeTray(rightTray);
+            }
+        }
+    }
+
+    draggingItem = null;
+    updateBalance();
+}
+
+canvas.addEventListener('mousedown', handleStart);
+canvas.addEventListener('mousemove', handleMove);
+window.addEventListener('mouseup', handleEnd);
+canvas.addEventListener('touchstart', (e) => { e.preventDefault(); handleStart(e); }, {passive: false});
+canvas.addEventListener('touchmove', (e) => { e.preventDefault(); handleMove(e); }, {passive: false});
+window.addEventListener('touchend', handleEnd);
+
+// ==========================================
+// 核心逻辑：真实角落彩带喷泉特效引擎
+// ==========================================
+let particles = [];
+
+function createCornerConfetti() {
+    particles = []; // 核心修改：平衡时刻触发，先清空防止叠加
+    const countPerCorner = 300; // 每个角落喷出300片
+    const spread = 40; // 喷射角度散射范围
+    
+    // 彩带颜色库 (适配香槟金天平和淡橙色背景)
+    const colors = [
+        '#FF9800', // 橙色
+        '#FFCA28', // 金色
+        '#4CAF50', // 绿色🍉
+        '#E91E63', // 桃色🍑
+        '#FFFFFF', // 白色
+        '#FFE082'  // 香槟色
+    ];
+
+    for (let i = 0; i < countPerCorner * 2; i++) {
+        // 判断从哪个角落 spray
+        const fromLeftCorner = i < countPerCorner;
+        
+        // 初始位置：左下角或右下角
+        const startX = fromLeftCorner ? 10 : width - 10;
+        const startY = height - 10;
+        
+        // 初始速度：向屏幕中上方喷射
+        const baseAngle = fromLeftCorner ? -45 : -135; // 喷射主角度
+        const angle = (baseAngle + (Math.random() - 0.5) * spread) * Math.PI / 180;
+        const speed = 15 + Math.random() * 15; // 核心修改：喷射初始速度更快，量更震撼
+        
+        particles.push({
+            x: startX,
+            y: startY,
+            vx: Math.cos(angle) * speed,
+            vy: Math.sin(angle) * speed,
+            friction: 0.98, // 空气阻力
+            gravity: 0.5,  // 重力
+            color: colors[Math.floor(Math.random() * colors.length)],
+            // 粒子形状和旋转属性 (核心修改：长条和方形混合，加入旋转，看起来更逼真)
+            width: 8 + Math.random() * 10,  
+            height: 4 + Math.random() * 8, 
+            rotation: Math.random() * Math.PI * 2,
+            rotationSpeed: (Math.random() - 0.5) * 0.4,
+            opacity: 1,
+            life: 1,
+            decaySpeed: 0.005 + Math.random() * 0.01 // 下落中缓缓消失
+        });
+    }
+}
+
+function updateConfetti() {
+    for(let i = particles.length - 1; i >= 0; i--){
+        let p = particles[i];
+        
+        // 物理更新
+        p.vx *= p.friction;
+        p.vy += p.gravity;
+        p.x += p.vx;
+        p.y += p.vy;
+        p.rotation += p.rotationSpeed;
+        p.life -= p.decaySpeed;
+        
+        if(p.life <= 0){
+            particles.splice(i, 1);
+            continue;
+        }
+        
+        // 渲染更新
+        ctx.globalAlpha = p.life;
+        ctx.fillStyle = p.color;
+        
+        ctx.save();
+        ctx.translate(p.x, p.y);
+        ctx.rotate(p.rotation);
+        
+        // 绘制方形/长条形彩带
+        ctx.fillRect(-p.width/2, -p.height/2, p.width, p.height);
+        
+        ctx.restore();
+    }
+    ctx.globalAlpha = 1; // 重置
+}
+
+function updateConditionPanelPosition(balY) {
+    const panel = document.querySelector('.control-panel');
+    const panelH = panel.offsetHeight;
+    // 面板向下移动更多距离，视觉重心更稳
+    const targetTop = balY + 80 - panelH / 2;
+    panel.style.top = targetTop + 'px';
+}
+
+function draw() {
+    ctx.clearRect(0, 0, width, height);
+    updateInventoryPositions();
+    
+    currentAngle += (tiltAngle - currentAngle) * 0.08;
+
+    balCenterX = width * 0.3; 
+    balCenterY = height * 0.48; 
+    let beamLength = 520; 
+
+    updateConditionPanelPosition(balCenterY);
+
+    // ==========================================
+    // 物理引擎：暖银色金属材质渲染，融入橙色环境光，保持不变
+    // ==========================================
+    
+    ctx.shadowColor = 'rgba(230, 81, 0, 0.1)';
+    ctx.shadowBlur = 15;
+    ctx.shadowOffsetY = 8;
+
+    // --- 高级流线型底座 (暖银色系) ---
+    let baseGrad = ctx.createLinearGradient(balCenterX - 100, balCenterY, balCenterX + 100, balCenterY);
+    baseGrad.addColorStop(0, '#D7CCC8'); // 暖银暗部
+    baseGrad.addColorStop(0.5, '#FAFAFA'); // 高光点
+    baseGrad.addColorStop(1, '#A1887F'); // 暖银深部
+
+    ctx.fillStyle = baseGrad;
+    ctx.beginPath();
+    ctx.moveTo(balCenterX - 25, balCenterY);
+    ctx.bezierCurveTo(balCenterX - 25, balCenterY + 100, balCenterX - 130, balCenterY + 160, balCenterX - 140, balCenterY + 190);
+    ctx.lineTo(balCenterX + 140, balCenterY + 190);
+    ctx.bezierCurveTo(balCenterX + 130, balCenterY + 160, balCenterX + 25, balCenterY + 100, balCenterX + 25, balCenterY);
+    ctx.fill();
+    
+    // 底盘厚度
+    ctx.fillStyle = '#8D6E63';
+    ctx.beginPath();
+    ctx.roundRect(balCenterX - 145, balCenterY + 190, 290, 15, 8);
+    ctx.fill();
+
+    // --- 中心黄铜枢纽 ---
+    ctx.shadowBlur = 5;
+    ctx.shadowOffsetY = 2;
+    let brassGrad = ctx.createRadialGradient(balCenterX, balCenterY, 5, balCenterX, balCenterY, 25);
+    brassGrad.addColorStop(0, '#FFE082');
+    brassGrad.addColorStop(0.7, '#FFA000');
+    brassGrad.addColorStop(1, '#E65100');
+    ctx.fillStyle = brassGrad;
+    ctx.beginPath();
+    ctx.arc(balCenterX, balCenterY, 22, 0, Math.PI*2);
+    ctx.fill();
+
+    // --- 绘制横梁 ---
+    ctx.save();
+    ctx.translate(balCenterX, balCenterY);
+    ctx.rotate(currentAngle);
+    
+    let beamGrad = ctx.createLinearGradient(0, -12, 0, 12);
+    beamGrad.addColorStop(0, '#EFEBE9');
+    beamGrad.addColorStop(0.5, '#FFFFFF');
+    beamGrad.addColorStop(1, '#D7CCC8');
+    ctx.fillStyle = beamGrad;
+    ctx.beginPath();
+    ctx.roundRect(-beamLength/2, -10, beamLength, 20, 10);
+    ctx.fill();
+    
+    ctx.fillStyle = brassGrad;
+    ctx.beginPath(); ctx.arc(-beamLength/2, 0, 12, 0, Math.PI*2); ctx.fill();
+    ctx.beginPath(); ctx.arc(beamLength/2, 0, 12, 0, Math.PI*2); ctx.fill();
+    ctx.restore();
+
+    ctx.shadowColor = 'transparent';
+
+    // --- 绘制托盘 ---
+    let leftPinX = balCenterX - (beamLength/2) * Math.cos(currentAngle);
+    let leftPinY = balCenterY - (beamLength/2) * Math.sin(currentAngle);
+    drawTrayComponent(leftPinX, leftPinY, leftTray);
+
+    let rightPinX = balCenterX + (beamLength/2) * Math.cos(currentAngle);
+    let rightPinY = balCenterY + (beamLength/2) * Math.sin(currentAngle);
+    drawTrayComponent(rightPinX, rightPinY, rightTray);
+
+    // --- 绘制底部库存 ---
+    ctx.fillStyle = 'rgba(255, 204, 128, 0.25)';
+    ctx.fillRect(0, height - 170, width, 170);
+    ctx.beginPath();
+    ctx.moveTo(0, height - 170);
+    ctx.lineTo(width, height - 170);
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.6)';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    
+    inventory.forEach((invItem) => {
+        let fruit = FRUITS[invItem.type];
+        
+        ctx.shadowColor = 'rgba(230, 81, 0, 0.1)';
+        ctx.shadowBlur = 10;
+        ctx.shadowOffsetY = 4;
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.arc(invItem.x, invItem.y, 70, 0, Math.PI*2);
+        ctx.fill();
+        ctx.shadowColor = 'transparent'; 
+        
+        ctx.lineWidth = 3;
+        ctx.strokeStyle = '#FFE0B2';
+        ctx.stroke();
+
+        ctx.globalAlpha = 1.0;
+        ctx.fillStyle = '#000000';
+        ctx.font = `${fruit.baseSize}px Arial`;
+        ctx.fillText(fruit.emoji, invItem.x, invItem.y);
+    });
+
+    // --- 绘制拖拽中的物品 ---
+    if (draggingItem) {
+        let fruit = FRUITS[draggingItem.type];
+        ctx.globalAlpha = 1.0; 
+        ctx.fillStyle = '#000000';
+        ctx.shadowColor = 'rgba(0,0,0,0.2)'; 
+        ctx.shadowBlur = 15;
+        ctx.shadowOffsetY = 10;
+        ctx.font = `${fruit.baseSize * fruit.trayScale}px Arial`;
+        ctx.fillText(fruit.emoji, draggingItem.x, draggingItem.y);
+        ctx.shadowColor = 'transparent';
+    }
+
+    // --- 核心修改：渲染胜利角落彩带 ---
+    updateConfetti();
+
+    requestAnimationFrame(draw);
+}
+
+CanvasRenderingContext2D.prototype.roundRect = CanvasRenderingContext2D.prototype.roundRect || function (x, y, w, h, r) {
+    if (w < 2 * r) r = w / 2;
+    if (h < 2 * r) r = h / 2;
+    this.beginPath();
+    this.moveTo(x + r, y);
+    this.arcTo(x + w, y, x + w, y + h, r);
+    this.arcTo(x + w, y + h, x, y + h, r);
+    this.arcTo(x, y + h, x, y, r);
+    this.arcTo(x, y, x + w, y, r);
+    this.closePath();
+    return this;
+}
+
+function drawTrayComponent(pinX, pinY, tray) {
+    let supportHeight = 90;
+    let plateY = pinY - supportHeight;
+
+    // --- 绘制暖银色支撑杆 ---
+    let rodGrad = ctx.createLinearGradient(pinX - 8, 0, pinX + 8, 0);
+    rodGrad.addColorStop(0, '#BCAAA4');
+    rodGrad.addColorStop(0.5, '#FFFFFF');
+    rodGrad.addColorStop(1, '#8D6E63');
+    ctx.fillStyle = rodGrad;
+    ctx.beginPath();
+    ctx.roundRect(pinX - 8, plateY + 10, 16, supportHeight - 10, 4);
+    ctx.fill();
+
+    // --- 绘制高级暖银色托盘 ---
+    let trayGrad = ctx.createLinearGradient(pinX - 150, plateY, pinX + 150, plateY);
+    trayGrad.addColorStop(0, '#EFEBE9');
+    trayGrad.addColorStop(0.2, '#FFFFFF');
+    trayGrad.addColorStop(0.8, '#D7CCC8');
+    trayGrad.addColorStop(1, '#BCAAA4');
+
+    ctx.shadowColor = 'rgba(230, 81, 0, 0.15)';
+    ctx.shadowBlur = 10;
+    ctx.shadowOffsetY = 8;
+    
+    ctx.fillStyle = trayGrad;
+    ctx.beginPath();
+    ctx.ellipse(pinX, plateY, 150, 30, 0, 0, Math.PI*2);
+    ctx.fill();
+    ctx.shadowColor = 'transparent'; 
+
+    ctx.fillStyle = 'rgba(141, 110, 99, 0.05)';
+    ctx.beginPath();
+    ctx.ellipse(pinX, plateY, 130, 22, 0, 0, Math.PI*2);
+    ctx.fill();
+
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = '#FFFFFF';
+    ctx.stroke();
+
+    if (draggingItem) {
+        let dist = Math.hypot(draggingItem.x - pinX, draggingItem.y - plateY);
+        if (dist < 160) {
+            ctx.fillStyle = 'rgba(255, 152, 0, 0.15)'; // 橙色微光高亮
+            ctx.beginPath();
+            ctx.ellipse(pinX, plateY, 150, 30, 0, 0, Math.PI*2);
+            ctx.fill();
+        }
+    }
+
+    ctx.globalAlpha = 1.0; 
+    ctx.fillStyle = '#000000';
+    
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    tray.forEach(item => {
+        let fruit = FRUITS[item.type];
+        let itemX = pinX + item.offsetX;
+        let itemY = plateY + item.offsetY;
+        ctx.font = `${fruit.baseSize * fruit.trayScale}px Arial`;
+        ctx.fillText(fruit.emoji, itemX, itemY);
+    });
+}
+
+recalculateWeights(); 
+draw();
+
+</script>
+</body>
+</html>
